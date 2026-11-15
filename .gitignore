@@ -34,6 +34,7 @@ git-src
 .project
 .cproject
 .ccache
+.sccache
 .vscode*
 
 # 本机构建配置备份与版本覆盖文件：./build.sh --config=<档> 会生成 .config.<档>，
