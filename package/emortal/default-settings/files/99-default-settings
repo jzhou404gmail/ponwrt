@@ -37,4 +37,20 @@ case "$DISTRIB_TARGET" in
 	;;
 esac
 
+# 统计页默认打开 thermal（CPU 温度）插件。
+# luci-app-statistics 出厂把 luci_statistics.collectd_thermal.enable 写成 0，
+# 于是第一次开机后必须自己去「统计 → Setup → Thermal」勾一下才有温度曲线。
+# 这里在第一次启动时替用户勾上；标记写进 system.@imm_init，保证只做一次 ——
+# 用户以后在界面上关掉它，升级/重启都不会被改回来。
+if [ -f /etc/config/luci_statistics ] && \
+   ! uci -q get system.@imm_init[0].stats_thermal > "/dev/null"; then
+	uci -q batch <<-EOF
+		set luci_statistics.collectd_thermal.enable="1"
+		commit luci_statistics
+
+		set system.@imm_init[0].stats_thermal="1"
+		commit system
+	EOF
+fi
+
 exit 0
