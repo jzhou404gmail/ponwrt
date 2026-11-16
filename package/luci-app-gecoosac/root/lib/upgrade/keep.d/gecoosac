@@ -1,0 +1,21 @@
+# 集客 AC（gecoosac）运行时数据库
+#
+# /etc/gecoosac/ 里是 AC 进程写下的 LevelDB 数据库：AP 列表、分组、SSID 与
+# 射频模板、AP 固件版本与升级策略、白名单等。它由 gecoosac 在运行时创建，
+# 既不是任何包的 conffiles，也不在 /etc/sysupgrade.conf 里。
+#
+# 而 sysupgrade 生成备份时只收集两类文件：
+#   1) /etc/sysupgrade.conf 和本目录（/lib/upgrade/keep.d/*）里列出的路径；
+#   2) 被改动过的 conffiles。
+# 所以不写这一条，LuCI「系统 → 备份与更新 → 生成备份」和 sysupgrade -b 出来
+# 的 backup-<hostname>-<date>.tar.gz 里就没有它，换机恢复或 sysupgrade 升级
+# 之后集客 AC 会变成空配置（AP 全丢）。
+#
+# 注意：如果在 LuCI 里改过 gecoosac 的「Database dir path」（默认
+# /etc/gecoosac/），这里要同步改成新目录，否则备份又会漏掉。
+#
+# /etc/config/gecoosac 本身是 conffiles（改过就会进备份），这里显式再列
+# 一次，和 luci-app-airoha-npu 的做法一致：保证 enabled/port/db_dir 这些
+# 启动参数在任何情况下都跟着备份走。
+/etc/config/gecoosac
+/etc/gecoosac/
