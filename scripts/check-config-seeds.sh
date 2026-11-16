@@ -134,6 +134,28 @@ BUILD_7583_DEVICES="
 nokia_xg-040g-mf-ubi
 "
 
+# ---------------------------------------------------------------------------
+# 无 USB 机型的包裁剪（2026-11-12 定）
+#
+# 5382A / UNG00A / ZN504XG-D 没有 USB 口，但全局层的 CONFIG_PACKAGE_*=y 会先把
+# USB/SCSI/可移动介质文件系统/Samba/自动挂载/磁盘管理塞进每台机型的 rootfs
+# （TARGET_PER_DEVICE_ROOTFS 只做"设备层加包"，不会因为设备 Makefile 里没写就减包）。
+# 所以在 configs/an7581.config 的 CONFIG_TARGET_DEVICE_PACKAGES_* 里用负包清单减。
+#
+# 这么做有两个坑，必须由下面的 check_no_usb_devices 兜住：
+#   1) 名字写错或被 defconfig 吃掉时 **编译不报错**，镜像照出，只是包没少；
+#   2) 清单必须整组一致：luci-app-diskman 硬依赖 kmod-fs-vfat/msdos/exfat/ntfs3
+#      与 btrfs-progs，ntfs3-mount / btrfs-progs 分别拉住 kmod-fs-ntfs3 /
+#      kmod-fs-btrfs，少一个就会出现 "not removed due to: ..." 而静默保留。
+# 因此这里按"整串完全相等"校验，不做子集匹配。
+# ---------------------------------------------------------------------------
+NO_USB_7581_DEVICES="
+fiberhome_hg5382a
+unionman_ung00a
+znxt_zn504xg-d
+"
+NO_USB_7581_PACKAGES="-automount -autosamba -luci-app-diskman -luci-i18n-diskman-zh-cn -kmod-usb-core -kmod-usb-common -kmod-usb3 -kmod-usb-storage -kmod-usb-storage-extras -kmod-usb-storage-uas -kmod-usb-ledtrig-usbport -kmod-usb-xhci-hcd -kmod-usb-xhci-mtk -kmod-scsi-core -kmod-scsi-generic -kmod-fs-ext4 -kmod-fs-vfat -kmod-fs-msdos -kmod-fs-exfat -kmod-fs-ntfs3 -kmod-fs-btrfs -kmod-fs-xfs -kmod-fs-f2fs -kmod-fs-ntfs -kmod-nls-base -kmod-nls-cp437 -kmod-nls-cp932 -kmod-nls-cp936 -kmod-nls-cp950 -kmod-nls-iso8859-1 -kmod-nls-utf8 -samba4-server -samba4-libs -luci-app-samba4 -luci-i18n-samba4-zh-cn -ntfs3-mount -btrfs-progs"
+
 check_common() {
 	seed="$1"
 	for p in \
@@ -188,6 +210,28 @@ check_build_devices() {
 		err "$seed: 缺少出固件的机型：$(echo $missing)"
 }
 
+device_packages_value() {
+	# $1 = seed, $2 = profile id -> 打印该机型 CONFIG_TARGET_DEVICE_PACKAGES_* 的值
+	sed -n "s/^CONFIG_TARGET_DEVICE_PACKAGES_[^=]*_DEVICE_$2=\"\(.*\)\"\$/\1/p" "$1" | head -1
+}
+
+check_no_usb_devices() {
+	seed="$1"
+	for d in $NO_USB_7581_DEVICES; do
+		v=$(device_packages_value "$seed" "$d")
+		if [ "$v" != "$NO_USB_7581_PACKAGES" ]; then
+			err "$seed: $d 的无 USB 裁剪清单与 scripts/check-config-seeds.sh 的 NO_USB_7581_PACKAGES 不一致（写错/漏项会让 USB、Samba 等包静默留在镜像里）"
+		fi
+	done
+	# 有 USB 的机型不能被误加负包清单（那会把它们的 USB/Samba 也删掉）
+	for d in $BUILD_7581_DEVICES; do
+		in_list "$d" "$NO_USB_7581_DEVICES" && continue
+		v=$(device_packages_value "$seed" "$d")
+		[ -z "$v" ] || \
+			err "$seed: $d 有 USB 口，但 CONFIG_TARGET_DEVICE_PACKAGES 不是空串（会把 USB/Samba 误删）：$v"
+	done
+}
+
 check_7581() {
 	seed=configs/an7581.config
 	[ -f "$seed" ] || { err "$seed missing"; return; }
@@ -208,6 +252,7 @@ check_7581() {
 		pkg_unset "$p" "$seed" || err "$seed: contains an7583-only CONFIG_PACKAGE_$p"
 	done
 	check_build_devices "$seed" airoha_an7581 "$BUILD_7581_DEVICES"
+	check_no_usb_devices "$seed"
 	if grep -q '^CONFIG_TARGET_DEVICE_airoha_an7583_DEVICE_.*=y$' "$seed"; then
 		err "$seed: selects an an7583 device"
 	fi
