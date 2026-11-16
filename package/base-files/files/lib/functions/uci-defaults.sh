@@ -736,6 +736,25 @@ ucidef_set_wireless_width() {
 	json_select ..
 }
 
+ucidef_set_wireless_channel() {
+	local band="$1"
+	local channel="$2"
+
+	case "$band" in
+	2g|5g|6g) ;;
+	*) return;;
+	esac
+	[ -z "$channel" ] && return
+
+	json_select_object wlan
+		json_select_object defaults
+			json_select_object channels
+				json_add_string "$band" "$channel"
+			json_select ..
+		json_select ..
+	json_select ..
+}
+
 ucidef_set_wireless_mac_count() {
 	local band="$1"
 	local mac_count="$2"

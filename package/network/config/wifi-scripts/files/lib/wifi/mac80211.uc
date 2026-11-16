@@ -75,6 +75,24 @@ for (let phy_name, phy in wlan) {
 		let channel = rband.default_channel ?? "auto";
 
 		/*
+		 * A board may pin the band's default channel in board.json
+		 * (see ucidef_set_wireless_channel()), e.g. to move a CN
+		 * 160 MHz AP off ch36 or 2.4 GHz off ch1.  Only a plausible
+		 * channel number is accepted here - declaring one the phy
+		 * cannot use is the board's mistake and will make hostapd
+		 * refuse to start, exactly like a bad channel set by hand.
+		 */
+		let def_channel = +(board.wlan.defaults?.channels?.[lc(band_name)] ?? 0);
+		if (def_channel > 0) {
+			if (band_name == "2G" && def_channel <= 14)
+				channel = def_channel;
+			else if (band_name == "5G" && def_channel >= 32 && def_channel <= 177)
+				channel = def_channel;
+			else if (band_name == "6G" && def_channel <= 233)
+				channel = def_channel;
+		}
+
+		/*
 		 * Wide channels are only usable with a matching regulatory
 		 * domain, so the generated default stays at 80 MHz unless the
 		 * board declares the band's width in board.json (see
