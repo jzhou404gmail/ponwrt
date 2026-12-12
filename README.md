@@ -19,7 +19,7 @@
    `./scripts/check-local-only.sh --staged`，推送前跑 `--all`。
 2. **一条主线** —— 只维护 `master`；`pr/*` 只是给上游 PR 的提交快照；
    `git push` 默认推 `fork`（`jzhou404gmail/ponwrt`），不会误推上游。
-3. **发布白名单** —— 代码覆盖 12 款 AN7581，但只发布白名单里的 6 款（不带 SFP）
+3. **发布白名单** —— 代码覆盖 13 款 AN7581，但只发布白名单里的 6 款（不带 SFP）
    + AN7583 的 UBI 一款；发布只用 `configs/` 种子，不用任何人的本机 `.config`。
 4. **构建只做加法** —— `build.sh` 默认不改 `.config`；只有显式 `--config=` 才重建。
 
@@ -48,11 +48,12 @@
 这三节与上游一致，**中文全文见 [README_zh.md](README_zh.md)**（上游中文说明，本仓库原样保留），
 英文全文见 [README.en.md](README.en.md)。摘要：
 
-- **支持机型**：AN7581 十款 —— FiberHome HG5382A、HG5585F CT / CU、Gemtek XG2010G、
+- **支持机型**：AN7581 十一款 —— FiberHome HG5382A、HG5585F CT / CU、AN4475-G2、Gemtek XG2010G、
   Nokia XG-040G-MD / -TF UBI、UnionMan UNG00A、ZNXT ZN504XG-D / ZN515XG-D、H3C HM2004-DU；
   以及 AN7583 的 Nokia XG-040G-MF（`nokia_xg-040g-mf`、`nokia_xg-040g-mf-ubi` 两个 profile）。
   **代码覆盖全部机型，但发布只出白名单里的 6 个 AN7581 机型（不含 SFP）和 AN7583 的 UBI 一款**，
-  见 [docs/build-models-policy.md](docs/build-models-policy.md)。
+  见 [docs/build-models-policy.md](docs/build-models-policy.md)。AN4475-G2 是上游 2026-11-16
+  新增的纯有线机型（`fiberhome_an4475-g2`），代码支持但**不在发布白名单**。
 - **编译**：`cp configs/an7581.config .config`（AN7583 换成 `configs/an7583.config`）→
   `make defconfig` → `make -j$(nproc)`，产物在 `bin/targets/airoha/{an7581,an7583}/`。
   本 fork 另提供 **`./build.sh`** —— 默认沿用现有 `.config` 不动它（增量编译）、自动套 feed 补丁、

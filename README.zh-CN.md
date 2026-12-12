@@ -1535,6 +1535,40 @@ MT7916 数据源重写。`docs/luci-app-airoha-npu-port/upstream/` 里保留了�
 
 ### 8.3 与上游后续提交的关系
 
+**2026-12-12 已同步上游 `d9dd3a49f7..f6977f2947`（10 个提交，tag `snapshot-20261116`，
+合并提交 `f61b665247`）**：新增 FiberHome AN4475-G2 机型、RTL8221B RJ45 灯补丁、HG5585F 的
+MT7916 绑核，另有两次代码清理与一次 CI 改动。`git merge` 只报 2 处文本冲突（`README.md`、
+`01_leds`），但仍有 1 处 git 不会提醒的语义取舍：
+
+| 上游改动 | 同步后的状态 |
+|---|---|
+| `configs/an7581.config` 把 `an4475-g2` 选成 `=y` | **改回 `is not set`**：种子会因此变成 7 款出固件机型，直接撞 `scripts/check-config-seeds.sh` 的发布白名单（"多选了不该出固件的机型"）。该机型只保留代码、不出固件，见 [docs/build-models-policy.md](docs/build-models-policy.md) |
+| `01_leds`：上游的 `an4475-g2` 灯块与本 fork 的 `znxt` 两款灯块插在同一位置 | 两段都保留（都是纯追加，没有覆盖） |
+| `README.md`：上游在设备表里加了一行 AN4475-G2 | 本 fork 的 `README.md` 已是中文主页，保留本 fork 版本；那一行随 `README_zh.md` 自动合并 |
+
+**`762-net-phy-realtek-rtl8221b-led-init.patch` 对现有发布机型零影响**：本地没有任何 DTS 用
+`RTL_8221B_VB_CG`，补丁只在 2.5G 基带模式（`2500BASEX`）下命中，只服务 AN4475-G2 的 2.5G
+光电复用口。上游补丁说明里还写明它与 `pr` 分支 `fix-rtl8221b-2g5` 的 `760` 改同一个
+`config_init()`、**二选一**；本 fork 两个都没用。
+
+**HG5585F 绑核（`70d8c19bed`）是第一笔和本 fork 实机直接相关的上游改动**（作用机型
+`hg5585f-ct` / `-ct-usb-sfp` / `-cu` / `-cu-usb-sfp`）：
+
+- `uci-defaults` 先把 `network.globals.packet_steering` 置 0 并停掉 `packet_steering`，
+  免得内核的 RPS 又按 CPU 把中断打散。
+- `/usr/libexec/mt7916-cpu-affinity.sh` 遍历 `/proc` 按线程名绑核：`napi/phy0-0` 按
+  第 0/1/2 个 → CPU0、第 3 个 → CPU1、第 4/5 个 → CPU2 的 3:1:2 比例摊开；`mt76-tx*` 钉 CPU3。
+- 两个入口：`init.d`（`START=99`，开机跑一次）与 `hotplug.d/net`（`phy*-ap0` 出现时再跑），
+  因为 NAPI 线程要等 Wi-Fi 起来才创建。
+
+> ⚠️ **上机核对项（未在本 fork 的树里验证过）**：本地 `mt76`（2026.10.28）里**没有**
+> `mt76-tx` 这样的 kthread —— 全树 grep 为空，TX 走 `tasklet`。所以 `mt76-tx*)` 那一支
+> 现在是死代码（无害），真正生效的是 NAPI 绑核 + 关掉 packet steering。另外 mt76 的 NAPI
+> 线程名都是 `napi/phy0-0`：kthread 在 `netif_napi_add()` 里创建，那时 `napi_id` 还是 0，
+> 真 id 要到 `napi_enable()` 才分配，所以脚本用精确名匹配是对的，不要"顺手"加通配。
+> 核对命令：`ps -eLo pid,comm,psr | grep -E 'napi/|mt76-tx'`，应能看到所有 `napi/phy0-0`
+> 分散在 CPU0/1/2。
+
 **2026-10-16 已把上游 `c3b518baec..a57faf93c6`（6 个提交）合并进来**，`git merge` 文本上
 干净（无冲突），但有三处是**语义层面**的取舍 —— git 只按行合并，不会替你判断：
 
@@ -1553,6 +1587,8 @@ git merge origin/master
 git diff HEAD~1 -- target/linux/airoha/dts/       # ① 上游动了哪些 DTS（复位时序、LED、pinctrl 都在这里）
 git diff HEAD~1 -- '*reset-*'                     # ② 专门看 EN8811H 复位时序有没有再变
 grep -n 'gpio4[3-6]' target/linux/airoha/dts/an7581-fiberhome-hg5585f-*.dtsi   # ③ GPIO43-46 归谁
+grep -n '^CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_.*=y$' configs/an7581.config  # ④ 上游是否又往种子里塞了新机型
+./scripts/check-config-seeds.sh                   # ⑤ 出固件机型必须仍是白名单那 6 款
 ```
 
 **教训**：本 fork 有些"个性化"并不体现在提交里，而是"**故意不合并上游的某一笔提交**"
