@@ -128,14 +128,12 @@ if [ "$mode" = range ]; then
 		note "!! 无法解析版本范围: $range"
 		exit 2
 	}
-	commit_count=$(printf '%s\n' "$commits" | grep -c . || true)
+	# 待推提交里"新增了什么"才是闸门要看的东西：用范围本身扫增量。
+	# 这里**不能**写成 git log -p "$tip"：那会把 tip 的全部祖先一起扫进来，
+	# 既慢（本仓库全历史约 6800 万行）又会把早已公开的旧提交重新报一遍，
+	# 表现为"推两个提交却被 10 月的老提交拦住"。
 	path_range=$range
 	content_range=$range
-	if [ "$commit_count" -gt 200 ]; then
-		tip=$(printf '%s\n' "$commits" | head -1)
-		note "!! 待推提交超过 200 个，内容只扫描最新提交；路径仍检查全部提交"
-		content_range=$tip
-	fi
 	# shellcheck disable=SC2086
 	git log --format= --diff-filter=ACMR --name-only $path_range >"$paths" 2>/dev/null || true
 	label="待推提交"
